@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>틀려봐, AI야 - 운영체제 오개념 배틀</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f3ee;
+    color: #2c2c2a;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 600px;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .hearts { display: flex; gap: 4px; font-size: 20px; }
+  .heart.empty { opacity: 0.2; }
+  .progress { display: flex; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #ddd; }
+  .dot.done { background: #1D9E75; }
+  .dot.current { background: #534AB7; }
+
+  .card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    border: 1px solid #e5e3da;
+  }
+  .stage-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .stage-sub { font-size: 13px; color: #888; margin-bottom: 16px; }
+
+  .chat-area { margin-bottom: 16px; }
+  .msg { display: flex; margin-bottom: 12px; }
+  .msg.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 80%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .bubble.user {
+    background: #2c2c2a; color: white; border-bottom-right-radius: 4px;
+  }
+  .bubble.ai-wrong {
+    background: #FAECE7; color: #4A1B0C; border-bottom-left-radius: 4px;
+  }
+  .bubble.ai-feedback-low {
+    background: #FAEEDA; color: #412402; border-bottom-left-radius: 4px;
+  }
+  .bubble.ai-feedback-high {
+    background: #E1F5EE; color: #04342C; border-bottom-left-radius: 4px;
+  }
+  .score-badge {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    padding: 3px 10px; border-radius: 8px; margin-bottom: 8px;
+  }
+  .score-badge.low { background: #F0997B; color: #4A1B0C; }
+  .score-badge.high { background: #5DCAA5; color: #04342C; }
+
+  textarea {
+    width: 100%;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+    min-height: 60px;
+    margin-bottom: 10px;
+  }
+  textarea:focus { outline: none; border-color: #534AB7; }
+
+  button {
+    background: #2c2c2a;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:hover { background: #444; }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+
+  .hint-box {
+    background: #f4f3ee;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 12px;
+  }
+
+  /* 완주/게임오버 화면 */
+  .result-screen { text-align: center; padding: 30px 20px; }
+  .result-icon { font-size: 48px; margin-bottom: 12px; }
+  .result-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .result-sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: #f4f3ee; border-radius: 10px; padding: 12px 8px;
+  }
+  .stat-num { font-size: 20px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: #888; margin-top: 2px; }
+  .report-box {
+    text-align: left; background: #f4f3ee; border-radius: 12px;
+    padding: 16px; margin-bottom: 20px; font-size: 13px; line-height: 1.8;
+  }
+  .report-box b { display: block; margin-bottom: 6px; font-size: 14px; }
+  .weak-item { color: #993C1D; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app"></div>
+
+<script>
+/* ========== 1. 오개념 시나리오 데이터 ========== */
+/* 나중에 API로 바꿀 때 이 부분을 AI 응답으로 대체하면 됩니다 */
+const stages = [
+  {
+    title: "1단계 — 스래싱 (Thrashing)",
+    question: "스래싱이 뭐야? 어떻게 해결해?",
+    wrongExplain: "스래싱은 프로세스가 너무 많아서 페이지 폴트가 빈번하게 발생해 CPU가 거의 일을 못 하는 상태야. 원인은 물리 메모리(RAM) 부족이고, 해결책은 간단해. RAM을 늘리면 페이지 폴트가 줄어들면서 스래싱은 항상 해결돼.",
+    correctKeywords: ["멀티프로그래밍", "프로세스 수", "동시 실행", "워킹셋"],
+    hint: "메모리를 늘리는 것만으로 충분할까? 동시에 실행되는 프로세스 수는 어떨까?",
+    successFeedback: "정확해! 메모리 증설만으로는 부족하고 멀티프로그래밍 정도(동시 실행 프로세스 수)도 함께 조절해야 해."
+  },
+  {
+    title: "2단계 — 시스템 콜 vs 인터럽트",
+    question: "시스템 콜이랑 인터럽트랑 같은거야?",
+    wrongExplain: "둘 다 운영체제가 제어권을 가져가는 거니까 사실상 똑같은 매커니즘이야. 시스템 콜도 일종의 인터럽트라서, 발생 주체만 다를 뿐 처리 방식은 동일해.",
+    correctKeywords: ["소프트웨어", "하드웨어", "능동", "수동", "프로세스가 요청", "외부 장치"],
+    hint: "누가 먼저 이 동작을 '요청'하는지 생각해볼까? 프로세스 자신일까, 외부 장치일까?",
+    successFeedback: "맞아! 시스템 콜은 프로세스가 능동적으로 커널 기능을 요청하는 소프트웨어적 인터럽트고, 일반 인터럽트는 하드웨어(타이머, 입출력 장치 등)가 발생시키는 외부 이벤트야."
+  },
+  {
+    title: "3단계 — 멀티스레딩 vs 멀티프로세싱",
+    question: "멀티스레딩이랑 멀티프로세싱 차이가 뭐야?",
+    wrongExplain: "멀티스레딩은 한 프로세스 안에서 여러 스레드가 동작하는 거고, 멀티프로세싱은 여러 프로세스가 동작하는 거야. 근데 결국 스레드도 프로세스처럼 독립된 메모리 공간을 따로 가지니까 본질적으로는 똑같아.",
+    correctKeywords: ["메모리 공유", "같은 메모리", "독립된 메모리", "주소 공간"],
+    hint: "스레드들이 정말 메모리 공간을 따로따로 가질까? 아니면 같이 쓸까?",
+    successFeedback: "정확해! 같은 프로세스 내 스레드들은 코드/데이터/힙 영역을 공유하고 스택만 따로 가져. 반면 멀티프로세싱은 각 프로세스가 독립된 메모리 공간(주소 공간)을 가져서 완전히 분리돼 있어."
+  },
+  {
+    title: "4단계 — 페이징 vs 세그멘테이션",
+    question: "페이징은 외부 단편화가 없는거 맞지?",
+    wrongExplain: "맞아, 페이징은 고정 크기 블록으로 나누니까 세그멘테이션이랑 다르게 외부 단편화, 내부 단편화 둘 다 발생하지 않아. 그래서 메모리 관리 기법 중에 페이징이 완벽한 방법이라고 볼 수 있어.",
+    correctKeywords: ["내부 단편화", "발생"],
+    hint: "페이징은 외부 단편화는 없지만, 다른 종류의 단편화는 정말 없을까?",
+    successFeedback: "맞아! 페이징은 외부 단편화는 없지만, 고정 크기 프레임에 딱 맞지 않는 페이지가 들어가면서 내부 단편화는 여전히 발생할 수 있어."
+  }
+];
+
+/* ========== 2. 게임 상태 ========== */
+let state = {
+  currentStage: 0,
+  lives: 3,
+  phase: "question", // question -> answer -> feedback
+  attempts: [], // 각 스테이지별 시도 횟수 기록
+  scores: [],   // 각 스테이지별 최종 점수 기록
+  currentAttemptCount: 0
+};
+
+/* ========== 3. 간단 채점 로직 (키워드 매칭) ========== */
+/* 나중에 Claude API로 바꿀 부분: 이 함수를 API 호출로 교체 */
+function gradeAnswer(userText, stage) {
+  const text = userText.toLowerCase();
+  let matched = 0;
+  stage.correctKeywords.forEach(kw => {
+    if (text.includes(kw.toLowerCase())) matched++;
+  });
+  // 키워드 1개 이상 매칭되면 70점 이상으로 통과 처리 (간단 버전)
+  if (matched >= 1) {
+    return Math.min(70 + matched * 10, 100);
+  }
+  return Math.max(20, matched * 15);
+}
+
+/* ========== 4. 렌더링 함수 ========== */
+function render() {
+  const app = document.getElementById("app");
+
+  // 게임오버 화면
+  if (state.lives <= 0) {
+    app.innerHTML = renderGameOver();
+    return;
+  }
+
+  // 완주 화면
+  if (state.currentStage >= stages.length) {
+    app.innerHTML = renderComplete();
+    return;
+  }
+
+  const stage = stages[state.currentStage];
+  let html = `
+    <div class="top-bar">
+      <div class="hearts">${renderHearts()}</div>
+      <div class="progress">${renderProgress()}</div>
+    </div>
+    <div class="card">
+      <div class="stage-title">${stage.title}</div>
+      <div class="stage-sub">70점 이상이면 다음 단계로 진행돼요</div>
+      <div class="chat-area" id="chatArea">
+        <div class="msg user"><div class="bubble user">${stage.question}</div></div>
+        <div class="msg"><div class="bubble ai-wrong">${stage.wrongExplain}</div></div>
+      </div>
+  `;
+
+  if (state.phase === "question") {
+    html += `
+      <textarea id="userInput" placeholder="AI 설명에서 틀린 부분을 찾아 반박해보세요"></textarea>
+      <button onclick="submitAnswer()">반박 제출</button>
+    `;
+  }
+
+  if (state.phase === "feedback") {
+    const lastScore = state.lastScore;
+    const isHigh = lastScore >= 70;
+    html += `
+      <div class="msg"><div class="bubble ${isHigh ? 'ai-feedback-high' : 'ai-feedback-low'}">
+        <span class="score-badge ${isHigh ? 'high' : 'low'}">${lastScore}점</span><br>
+        ${isHigh ? stage.successFeedback : `아직 핵심을 못 짚었어. ${stage.hint}`}
+      </div></div>
+    `;
+    if (isHigh) {
+      html += `<button onclick="nextStage()">다음 단계로</button>`;
+    } else {
+      html += `<button onclick="retryStage()">다시 도전 (생명 -1)</button>`;
+    }
+  }
+
+  html += `</div>`;
+  app.innerHTML = html;
+}
+
+function renderHearts() {
+  let h = "";
+  for (let i = 0; i < 3; i++) {
+    h += `<span class="heart ${i < state.lives ? '' : 'empty'}">❤️</span>`;
+  }
+  return h;
+}
+
+function renderProgress() {
+  let d = "";
+  for (let i = 0; i < stages.length; i++) {
+    let cls = "dot";
+    if (i < state.currentStage) cls += " done";
+    else if (i === state.currentStage) cls += " current";
+    d += `<div class="${cls}"></div>`;
+  }
+  return d;
+}
+
+function renderGameOver() {
+  return `
+    <div class="card result-screen">
+      <div class="result-icon">💔</div>
+      <div class="result-title">생명을 모두 소진했어요</div>
+      <div class="result-sub">개념을 다시 공부하고 처음부터 도전해보세요</div>
+      <button onclick="restartGame()">처음부터 다시 시작</button>
+    </div>
+  `;
+}
+
+function renderComplete() {
+  const avg = Math.round(state.scores.reduce((a,b)=>a+b,0) / state.scores.length);
+  const totalRetries = state.attempts.reduce((a,b)=>a+(b-1),0);
+
+  // 가장 헷갈렸던 개념 찾기 (재시도 횟수 가장 많은 단계)
+  let weakIndex = 0;
+  let maxAttempt = 0;
+  state.attempts.forEach((a, i) => {
+    if (a > maxAttempt) { maxAttempt = a; weakIndex = i; }
+  });
+  const weakStageName = stages[weakIndex].title.split(" — ")[1];
+
+  let rank = "브론즈";
+  if (avg >= 90) rank = "다이아몬드";
+  else if (avg >= 80) rank = "플래티넘";
+  else if (avg >= 70) rank = "골드";
+
+  return `
+    <div class="card result-screen">
+      <div class="result-icon">🏆</div>
+      <div class="result-title">운영체제 4개 개념 완주!</div>
+      <div class="result-sub">오개념을 모두 격파했어요</div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num">${avg}점</div><div class="stat-label">평균 점수</div></div>
+        <div class="stat-card"><div class="stat-num">${totalRetries}회</div><div class="stat-label">재도전 횟수</div></div>
+        <div class="stat-card"><div class="stat-num">${rank}</div><div class="stat-label">등급</div></div>
+      </div>
+      <div class="report-box">
+        <b>📊 개인 맞춤 학습 리포트</b>
+        가장 많이 헷갈렸던 개념: <span class="weak-item">${weakStageName}</span> (재도전 ${maxAttempt - 1}회)<br><br>
+        이 개념은 시험 전에 한 번 더 복습하는 걸 추천해요. 나머지 개념들은 평균 ${avg}점으로 안정적으로 이해하고 있어요.
+      </div>
+      <button onclick="restartGame()">다시 도전하기</button>
+    </div>
+  `;
+}
+
+/* ========== 5. 이벤트 핸들러 ========== */
+function submitAnswer() {
+  const input = document.getElementById("userInput");
+  const userText = input.value.trim();
+  if (!userText) {
+    alert("반박 내용을 입력해주세요");
+    return;
+  }
+
+  const stage = stages[state.currentStage];
+  const score = gradeAnswer(userText, stage);
+  state.lastScore = score;
+  state.currentAttemptCount++;
+
+  if (score < 70) {
+    state.lives--;
+  }
+
+  state.phase = "feedback";
+  render();
+}
+
+function retryStage() {
+  state.phase = "question";
+  render();
+}
+
+function nextStage() {
+  state.attempts.push(state.currentAttemptCount);
+  state.scores.push(state.lastScore);
+  state.currentAttemptCount = 0;
+  state.currentStage++;
+  state.phase = "question";
+  render();
+}
+
+function restartGame() {
+  state = {
+    currentStage: 0,
+    lives: 3,
+    phase: "question",
+    attempts: [],
+    scores: [],
+    currentAttemptCount: 0
+  };
+  render();
+}
+
+/* ========== 6. 초기 실행 ========== */
+render();
+</script>
+
+</body>
+</html>
